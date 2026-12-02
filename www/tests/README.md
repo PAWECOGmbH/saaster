@@ -6,7 +6,7 @@ The tests run inside the local Lucee container, against a **dedicated test datab
 
 ## Requirements
 
-- Docker with the running dev stack (`docker compose -f compose-dev.yml up -d`)
+- Docker with the running dev stack (see the project README for any required Compose override)
 - `bash` and `curl` (on Windows: Git Bash)
 - No globally installed `box` / CommandBox needed
 
@@ -34,9 +34,17 @@ There is no seed on purpose. Every spec creates the data it needs and removes it
 ## Updating an existing development stack
 
 After pulling the migration-spec mount in `compose-dev.yml`, recreate the Lucee
-container once with `docker compose -f compose-dev.yml up -d lucee`. The specs need
+container once using the development stack's Compose files and `up -d lucee`. The specs need
 `config/db` mounted read-only at `/var/saaster/db`; restarting an old container does
 not add the mount.
+
+## Project-specific fixtures
+
+The isolated CI runner merges an optional `www/tests/compose.override.yml` into the base test stack. Use the override for project services or mounts.
+
+If the project seed needs an older core schema, set `TEST_INITIAL_CORE_MIGRATION_TARGET` in `www/tests/config/project.env`. A fresh test database then migrates core to that version, applies project migrations, and finishes the core migrations. Regular migration runs keep their usual order.
+
+Projects can extend `tests.support.form_registry` in `www/tests/support/project_form_registry.cfc` to register their own forms and action links.
 
 ## Daily use
 

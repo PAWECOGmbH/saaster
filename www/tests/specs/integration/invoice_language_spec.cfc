@@ -17,7 +17,7 @@ component extends="tests.support.integration_spec" {
           - The total line was the stored text, so it did not follow a later change of
             the invoice language (#693).
 
-        The test database knows "en" (default) and "de".
+        The test database knows "en" and "de". The fallback follows the project default.
     */
 
     function run() {
@@ -57,7 +57,7 @@ component extends="tests.support.integration_spec" {
                 });
 
                 it("falls back to the default language", () => {
-                    expect(invoices.getInvoiceLanguage(variables.customerID)).toBe("en");
+                    expect(invoices.getInvoiceLanguage(variables.customerID)).toBe(application.objLanguage.getDefaultLanguage().iso);
                 });
 
             });
@@ -87,7 +87,7 @@ component extends="tests.support.integration_spec" {
                 });
 
                 it("replaces an unknown language by the default language", () => {
-                    expect(invoices.getInvoiceData(createInvoice({ language: "xx" })).language).toBe("en");
+                    expect(invoices.getInvoiceData(createInvoice({ language: "xx" })).language).toBe(application.objLanguage.getDefaultLanguage().iso);
                 });
 
             });

@@ -123,7 +123,11 @@ component output="false" hint="Finds every form and every action link in the cor
             { datasource: application.datasource }
         );
 
-        variables.mappingCache[arguments.target] = result.recordCount ? result.strPath : "";
+        var path = result.recordCount ? result.strPath : "";
+        if (reFindNoCase("^handler/", path)) {
+            path = "frontend/" & application.activeTheme & "/" & path;
+        }
+        variables.mappingCache[arguments.target] = path;
         return variables.mappingCache[arguments.target];
     }
 
@@ -165,7 +169,7 @@ component output="false" hint="Finds every form and every action link in the cor
     }
 
     public boolean function isCoreHandler(required string templatePath) {
-        return reFindNoCase("^/?(backend|frontend)/core/handler/", arguments.templatePath) gt 0;
+        return reFindNoCase("^/?((backend|frontend)/core/handler/|frontend/(default_theme|custom_theme)/handler/)", arguments.templatePath) gt 0;
     }
 
 

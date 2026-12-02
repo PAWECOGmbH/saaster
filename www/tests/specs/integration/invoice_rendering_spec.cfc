@@ -149,12 +149,12 @@ component extends="tests.support.integration_spec" {
 
                     expect(html).toInclude("Facture");
                     expect(html).toInclude("Montant TTC");
-                    expect(html).toInclude(trans("titInvoiceDate", "en"), "Untranslated label must show the default language");
+                    expect(html).toInclude(trans("titInvoiceDate", application.objLanguage.getDefaultLanguage().iso), "Untranslated label must show the default language");
                     expect(html).notToInclude("--undefined--");
                 });
 
                 it("never answers with an empty text for a missing translation", () => {
-                    expect(application.objLanguage.getTrans("titInvoiceDate", "fr")).toBe(trans("titInvoiceDate", "en"));
+                    expect(application.objLanguage.getTrans("titInvoiceDate", "fr")).toBe(trans("titInvoiceDate", application.objLanguage.getDefaultLanguage().iso));
                     expect(application.objLanguage.getTrans("titInvoice", "fr")).toBe("Facture");
                 });
 
@@ -171,12 +171,12 @@ component extends="tests.support.integration_spec" {
                 // The views call getTrans through a reference (Application.cfc: getTrans = application.objLanguage.getTrans).
                 // Functions of language.cfc are not in reach there - the fallback must not call them unqualified.
                 var getTransReference = application.objLanguage.getTrans;
-                expect(getTransReference("titInvoice", "zz")).toBe(trans("titInvoice", "en"));
+                expect(getTransReference("titInvoice", "zz")).toBe(trans("titInvoice", application.objLanguage.getDefaultLanguage().iso));
                 expect(getTransReference("testboxNoSuchVariable", "de")).toBe("--undefined--");
             });
 
             it("does not fail on a language the translation cache does not know", () => {
-                expect(application.objLanguage.getTrans("titInvoice", "zz")).toBe(trans("titInvoice", "en"));
+                expect(application.objLanguage.getTrans("titInvoice", "zz")).toBe(trans("titInvoice", application.objLanguage.getDefaultLanguage().iso));
             });
 
         });

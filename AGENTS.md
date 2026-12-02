@@ -55,7 +55,7 @@ Saaster is a modular CFML SaaS framework running on Lucee 7, NGINX, and MySQL 8.
 ## Local development and migrations
 
 - Follow [readme.md](readme.md) for initial setup, Lucee datasource/SMTP configuration, and custom Docker images. Environment examples live under `config/`; local settings are in `.env` and `www/config.cfm`.
-- Start the development stack with `docker compose -f compose-dev.yml up -d`. SMTP testing uses the local Inbucket service.
+- Start the development stack with `docker compose -f compose-dev.yml up -d`. If the project provides a Compose override, include it as documented in the project README. SMTP testing uses the local Inbucket service.
 - Reload application configuration through `/index.cfm?reinit=1` when needed.
 - Add versioned Flyway migrations under `config/db/core/` for core changes or `config/db/myapp/` for project changes. `config/db/dev/` contains development data scripts, not versioned core migrations.
 - Start every new SQL migration with `SET NAMES utf8mb4;` as its first statement and save the file as UTF-8. Apply this to core and project migrations.

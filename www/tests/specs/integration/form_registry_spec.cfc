@@ -21,7 +21,9 @@ component extends="tests.support.integration_spec" {
 
     function run() {
 
-        var registry = new tests.support.form_registry();
+        variables.registry = fileExists(expandPath("/tests/support/project_form_registry.cfc"))
+            ? new tests.support.project_form_registry()
+            : new tests.support.form_registry();
 
         describe("Form registry", () => {
 
@@ -97,7 +99,7 @@ component extends="tests.support.integration_spec" {
 
             describe("Handler forms (change data, CSRF protected)", () => {
 
-                for (var entry in registry.handlerForms()) {
+                for (var entry in variables.registry.handlerForms()) {
                     it(
                         title = entry.purpose & "  [" & shortFile(entry.file) & " -> " & entry.target & " | " & entry.trigger & "]",
                         data  = { entry: entry },
@@ -129,20 +131,21 @@ component extends="tests.support.integration_spec" {
 
             describe("View forms (search, sort, filter, navigate - no CSRF needed)", () => {
 
-                for (var entry in registry.viewForms()) {
+                for (var entry in variables.registry.viewForms()) {
                     it(
                         title = entry.purpose & "  [" & shortFile(entry.file) & " -> " & entry.target & "]",
-                        data  = { entry: entry, readOnlyFields: registry.readOnlyFields() },
+                        data  = { entry: entry, readOnlyFields: variables.registry.readOnlyFields() },
                         body  = (data) => {
                             var matches = matchingForms(data.entry);
                             expect(arrayLen(matches)).toBe(data.entry.count ?: 1, "Form not found as listed (stale registry entry?)");
 
                             var path = variables.scanner.resolveMapping(data.entry.target);
                             expect(path).notToBeEmpty("Mapping [#data.entry.target#] does not exist");
-                            expect(application.objGlobal.csrfRequired(path, "POST", [])).toBeFalse("[#path#] is protected - this is a handler form, not a view form");
-
                             for (var formInfo in matches) {
-                                expect(formInfo.hasCsrfField).toBeTrue("The CSRF field ##csrfField()## is missing inside the form");
+                                expect(application.objGlobal.csrfRequired(path, uCase(formInfo.method), [])).toBeFalse("[#path#] is protected - this is a handler form, not a view form");
+                                if (formInfo.method eq "post") {
+                                    expect(formInfo.hasCsrfField).toBeTrue("The CSRF field ##csrfField()## is missing inside the form");
+                                }
 
                                 var writable = formInfo.fields.filter((field) => not arrayFindNoCase(data.readOnlyFields, field));
                                 expect(writable).toBeEmpty("Fields beyond search/sort/filter: [#arrayToList(writable)#] - such a form must post to a handler");
@@ -155,7 +158,7 @@ component extends="tests.support.integration_spec" {
 
             describe("Inert forms (never submitted)", () => {
 
-                for (var entry in registry.inertForms()) {
+                for (var entry in variables.registry.inertForms()) {
                     it(
                         title = entry.purpose & "  [" & shortFile(entry.file) & "]",
                         data  = { entry: entry },
@@ -171,7 +174,7 @@ component extends="tests.support.integration_spec" {
 
             describe("Protected action links (GET with CSRF token)", () => {
 
-                for (var entry in registry.protectedLinks()) {
+                for (var entry in variables.registry.protectedLinks()) {
                     it(
                         title = entry.purpose & "  [" & shortFile(entry.file) & " -> " & entry.target & "?" & listLast(entry.key, ".") & "]",
                         data  = { entry: entry },
@@ -194,7 +197,7 @@ component extends="tests.support.integration_spec" {
 
             describe("Open action links (GET without CSRF token)", () => {
 
-                for (var entry in registry.openLinks()) {
+                for (var entry in variables.registry.openLinks()) {
                     var title = entry.purpose & "  [" & shortFile(entry.file) & " -> " & entry.target & "?" & listLast(entry.key, ".") & "]";
 
                     if (entry.reason eq "gap") {
@@ -226,7 +229,7 @@ component extends="tests.support.integration_spec" {
                 }
 
                 it("still finds every documented gap in the code", () => {
-                    var stale = registry.openLinks()
+                    var stale = variables.registry.openLinks()
                         .filter((entry) => entry.reason eq "gap")
                         .filter((entry) => arrayLen(matchingLinks(entry)) eq 0)
                         .map((entry) => entry.file & " -> " & entry.target & "?" & listLast(entry.key, "."));
@@ -270,10 +273,9 @@ component extends="tests.support.integration_spec" {
 
     // How many registry entries (of any kind) describe this scanned form.
     private numeric function countRegistryMatches(required struct formInfo) {
-        var registry = new tests.support.form_registry();
         var matches = 0;
 
-        for (var entry in registry.handlerForms().merge(registry.viewForms()).merge(registry.inertForms())) {
+        for (var entry in variables.registry.handlerForms().merge(variables.registry.viewForms()).merge(variables.registry.inertForms())) {
             if (entry.file neq arguments.formInfo.file or entry.target neq arguments.formInfo.target) {
                 continue;
             }
@@ -296,9 +298,8 @@ component extends="tests.support.integration_spec" {
     }
 
     private boolean function isListedLink(required string file, required string target, required string key) {
-        var registry = new tests.support.form_registry();
 
-        for (var entry in registry.protectedLinks().merge(registry.openLinks())) {
+        for (var entry in variables.registry.protectedLinks().merge(variables.registry.openLinks())) {
             if (entry.file eq arguments.file and entry.target eq arguments.target and entry.key eq arguments.key) {
                 return true;
             }

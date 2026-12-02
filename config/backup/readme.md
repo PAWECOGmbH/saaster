@@ -64,7 +64,7 @@ The second command must succeed without a password or confirmation prompt. With 
 
 ### Initialize and verify the first backup
 
-Commands below run from the project root and read its `.env`. `ENV_FILE=/absolute/path` selects another trusted environment file. The standard server layout uses `compose.yml`; `BORG_COMPOSE_FILE` can select a project-relative alternative. Initialize a new repository only once:
+Commands below run from the project root and read its `.env`. `ENV_FILE=/absolute/path` selects another trusted environment file. The standard server layout uses `compose.yml`; `BORG_COMPOSE_FILE` can select a project-relative alternative. If a matching Compose override exists (for example, `compose.override.yml`), backup and restore use it as well. Initialize a new repository only once:
 
 `backup.sh` forwards to `backup_borg.sh`. If you are already in `config/backup/`, the equivalent initialization command is `sudo bash backup_borg.sh --init`.
 

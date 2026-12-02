@@ -189,7 +189,7 @@ component displayname="coreutility" output="false" {
     /**
      * Returns an array with plan details
      */
-    public array function retrievePlans() {
+    public array function retrievePlans(boolean formatPrices = false) {
 
         // Initialize variables
         local.fixedGroupID = (structKeyExists(url, "g") and isNumeric(url.g) and url.g gt 0) ? url.g : 0;
@@ -210,10 +210,22 @@ component displayname="coreutility" output="false" {
 
             for (var i = 1; i <= arrayLen(local.arrayPlans); i++) {
 
+                local.monthlyPrice = local.arrayPlans[i].priceMonthly;
+                local.yearlyPrice = local.arrayPlans[i].priceYearly;
+                if (local.yearlyPerMonth) {
+                    local.yearlyPrice /= 12;
+                }
+                if (arguments.formatPrices) {
+                    local.monthlyPrice = lsNumberFormat(local.monthlyPrice, '0.00');
+                }
+                if (arguments.formatPrices or local.yearlyPerMonth) {
+                    local.yearlyPrice = lsNumberFormat(local.yearlyPrice, '0.00');
+                }
+
                 // Create the dynamic price HTML string with monthly and yearly spans
                 local.dynPrice =
-                    '<span class="price_box monthly">' & local.arrayPlans[i].priceMonthly & '</span>' &
-                    '<span class="price_box yearly" style="display: none;">' & (local.yearlyPerMonth ? lsNumberFormat(local.arrayPlans[i].priceYearly / 12, '0.00') : local.arrayPlans[i].priceYearly) & '</span>';
+                    '<span class="price_box monthly">' & local.monthlyPrice & '</span>' &
+                    '<span class="price_box yearly" style="display: none;">' & local.yearlyPrice & '</span>';
                 local.arrayPlans[i]['dynPrice'] = local.dynPrice;
                 local.arrayPlans[i]['dynBillingNotice'] = local.yearlyPerMonth
                     ? '<span class="price_box yearly" style="display: none;">' & application.objLanguage.getTrans('txtBilledYearly') & '</span>'

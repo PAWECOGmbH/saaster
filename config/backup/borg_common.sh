@@ -80,7 +80,14 @@ load_backup_config() {
 }
 
 borg_command() { borg "${BORG_ARGS[@]}" "$@"; }
-compose() { docker compose --project-directory "$PROJECT_ROOT" --env-file "$ENV_FILE" -p "$COMPOSE_PROJECT_NAME" -f "$PROJECT_ROOT/$BORG_COMPOSE_FILE" "$@"; }
+compose() {
+    local files=(-f "$PROJECT_ROOT/$BORG_COMPOSE_FILE")
+    if [[ "$BORG_COMPOSE_FILE" == *.yml || "$BORG_COMPOSE_FILE" == *.yaml ]]; then
+        local override="$PROJECT_ROOT/${BORG_COMPOSE_FILE%.*}.override.${BORG_COMPOSE_FILE##*.}"
+        if [[ -f "$override" ]]; then files+=(-f "$override"); fi
+    fi
+    docker compose --project-directory "$PROJECT_ROOT" --env-file "$ENV_FILE" -p "$COMPOSE_PROJECT_NAME" "${files[@]}" "$@"
+}
 container_for() { compose ps -a -q "$1"; }
 running() { [[ "$(docker inspect --format '{{.State.Running}}' "$1")" == true ]]; }
 assert_container() {

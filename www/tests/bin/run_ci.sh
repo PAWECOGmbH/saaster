@@ -71,16 +71,15 @@ variables.payrexxAPIurl = "http://127.0.0.1/tests/support/payrexx_mock.cfm?route
 </cfscript>
 EOF
 
-compose=(docker compose -p "${project}" -f "${TEST_COMPOSE_FILE}")
 started=false
 cleanup() {
     local result=$?
     trap - EXIT
     if [[ "${started}" == true ]]; then
         if (( result != 0 )); then
-            "${compose[@]}" logs --no-color --tail 60 lucee mysql inbucket >&2 || true
+            test_compose -p "${project}" logs --no-color --tail 60 lucee mysql inbucket >&2 || true
         fi
-        if ! "${compose[@]}" down --volumes; then
+        if ! test_compose -p "${project}" down --volumes; then
             echo "Failed to remove the isolated test stack." >&2
             result=1
         fi
@@ -92,7 +91,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 started=true
-"${compose[@]}" up -d --wait --wait-timeout 180 mysql inbucket lucee
+test_compose -p "${project}" up -d --wait --wait-timeout 180 mysql inbucket lucee
 bash www/tests/bin/install_test_dependencies.sh
 bash www/tests/bin/prepare_test_db.sh
 # Validate both histories and prove that a second migration is a no-op.

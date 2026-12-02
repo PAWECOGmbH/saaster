@@ -47,6 +47,7 @@ load_env_file() {
 
 load_test_environment() {
     load_env_file "${REPO_ROOT}/.env"
+    load_env_file "${TESTS_ROOT}/config/project.env"
     load_env_file "${TESTS_ROOT}/config/testing.env"
 
     : "${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is missing in .env.}"
@@ -64,6 +65,16 @@ load_test_environment() {
     export TEST_MYSQL_DATABASE TEST_MYSQL_HOST TEST_MYSQL_PORT TEST_MYSQL_USER \
            TEST_MYSQL_PASSWORD TEST_DATASOURCE_NAME TEST_APP_BASE_URL \
            TEST_COMPOSE_FILE MYSQL_CONTAINER_NAME
+}
+
+# The isolated stack can load a project-owned Compose override alongside its base file.
+test_compose() {
+    local files=(-f "${TEST_COMPOSE_FILE}")
+    local project_override="www/tests/compose.override.yml"
+    if [[ "${TEST_COMPOSE_FILE}" == "www/tests/compose.yml" && -f "${project_override}" ]]; then
+        files+=(-f "${project_override}")
+    fi
+    docker compose "${files[@]}" "$@"
 }
 
 # Second emergency brake next to the guard in support/test_settings.cfc: no
@@ -95,7 +106,7 @@ host_path() {
 require_running_container() {
     local container_name="${1}"
     if ! docker ps --format '{{.Names}}' | grep -qx "${container_name}"; then
-        echo "Aborted: container '${container_name}' is not running. Start the dev stack first: docker compose -f ${TEST_COMPOSE_FILE} up -d" >&2
+        echo "Aborted: container '${container_name}' is not running. Start the development stack as documented in the project README." >&2
         exit 1
     fi
 }

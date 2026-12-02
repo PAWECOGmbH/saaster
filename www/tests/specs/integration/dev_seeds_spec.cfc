@@ -1,8 +1,8 @@
 component extends="tests.support.integration_spec" {
 
     /*
-        The demo data seeds in config/db/dev - imported into the test database, checked and
-        removed again.
+        The demo data seeds in config/db/dev are imported into a rolled-back transaction
+        because their fixed IDs overlap with the project seed.
 
         The seeds are data only: the tables come from the migrations. A migration that
         renames or adds a required column breaks a seed - this spec turns red then, instead
@@ -21,20 +21,11 @@ component extends="tests.support.integration_spec" {
 
         describe(title = "Demo data seeds (config/db/dev)", skip = !directoryExists(variables.seedFolder), body = () => {
 
-            beforeEach(() => {
-                // Once, before the first import: a failing import in beforeEach skips afterEach
-                if (!structKeyExists(variables, "activeCurrencies")) variables.activeCurrencies = valueList(queryExecute("SELECT strCurrencyISO FROM currencies WHERE blnActive = 1", {}, { datasource: application.datasource }).strCurrencyISO);
-                importSeeds();
-            });
-
-            afterEach(() => {
-                removeSeeds();
-            });
-
-            it("import into a database built by the migrations", () => {
+            seedTest("import into a database built by the migrations", () => {
                 expect(count("plans WHERE intPlanID BETWEEN 1 AND 4")).toBe(4);
                 expect(count("plans_plan_features WHERE intPlanID BETWEEN 1 AND 4")).toBe(40);
-                expect(count("plan_prices WHERE intPlanID BETWEEN 1 AND 4")).toBe(12);
+                local.currencyCount = count("currencies WHERE strCurrencyISO IN ('USD', 'EUR', 'CHF')");
+                expect(count("plan_prices WHERE intPlanID BETWEEN 1 AND 4")).toBe(4 * local.currencyCount);
                 expect(count("modules WHERE intModuleID BETWEEN 1 AND 3")).toBe(3);
                 expect(count("widgets WHERE intWidgetID BETWEEN 1 AND 5")).toBe(5);
                 expect(count("customers WHERE intCustomerID BETWEEN 1001 AND 1099")).toBe(12);
@@ -43,7 +34,7 @@ component extends="tests.support.integration_spec" {
                 expect(count("invoices WHERE intInvoiceID BETWEEN 1001 AND 1099")).toBe(11);
             });
 
-            it("can be imported again without duplicates", () => {
+            seedTest("can be imported again without duplicates", () => {
                 importSeeds();
 
                 expect(count("plans_plan_features_trans WHERE intPlansPlanFeatID BETWEEN 1 AND 40")).toBe(7);
@@ -53,13 +44,13 @@ component extends="tests.support.integration_spec" {
                 expect(count("notifications WHERE intCustomerID BETWEEN 1001 AND 1099")).toBe(6);
             });
 
-            it("leave no assignment without its plan, feature, module or customer", () => {
+            seedTest("leave no assignment without its plan, feature, module or customer", () => {
                 expect(count("plans_plan_features ppf LEFT JOIN plans p ON p.intPlanID = ppf.intPlanID LEFT JOIN plan_features f ON f.intPlanFeatureID = ppf.intPlanFeatureID WHERE p.intPlanID IS NULL OR f.intPlanFeatureID IS NULL")).toBe(0);
                 expect(count("plans_plan_features_trans t LEFT JOIN plans_plan_features ppf ON ppf.intPlansPlanFeatID = t.intPlansPlanFeatID WHERE ppf.intPlansPlanFeatID IS NULL")).toBe(0);
                 expect(count("bookings b LEFT JOIN plans p ON p.intPlanID = b.intPlanID LEFT JOIN modules m ON m.intModuleID = b.intModuleID WHERE b.intBookingID BETWEEN 1001 AND 1099 AND ((b.intPlanID IS NOT NULL AND p.intPlanID IS NULL) OR (b.intModuleID IS NOT NULL AND m.intModuleID IS NULL))")).toBe(0);
             });
 
-            it("give every invoice consistent amounts: positions, VAT and payments", () => {
+            seedTest("give every invoice consistent amounts: positions, VAT and payments", () => {
                 var invoices = queryExecute("
                     SELECT i.intInvoiceNumber, i.blnIsNet, i.intVatType, i.decSubTotalPrice, i.decTotalPrice, i.intPaymentStatusID,
                            (SELECT SUM(decTotalPrice) FROM invoice_positions WHERE intInvoiceID = i.intInvoiceID) AS positions,
@@ -84,7 +75,7 @@ component extends="tests.support.integration_spec" {
                 }
             });
 
-            it("let the active demo users log in with the documented password, and refuse the inactive ones", () => {
+            seedTest("let the active demo users log in with the documented password, and refuse the inactive ones", () => {
                 var users = queryExecute("
                     SELECT users.strEmail, users.blnActive AND customers.blnActive AS canLogin
                     FROM users INNER JOIN customers ON customers.intCustomerID = users.intCustomerID
@@ -105,7 +96,7 @@ component extends="tests.support.integration_spec" {
                 expect(arrayLen(refused)).toBe(2);
             });
 
-            it("deletes an own tenant with all shipped demo modules registered for owners and Sysadmins", () => {
+            seedTest("deletes an own tenant with all shipped demo modules registered for owners and Sysadmins", () => {
                 recordLogs();
                 local.lifecycle = new backend.core.com.account_lifecycle();
                 local.password = "Seed-deletion-test-123!";
@@ -141,7 +132,7 @@ component extends="tests.support.integration_spec" {
                 }
             });
 
-            it("give every active demo customer a super admin", () => {
+            seedTest("give every active demo customer a super admin", () => {
                 expect(count("customers c WHERE c.intCustomerID BETWEEN 1001 AND 1099 AND c.blnActive = 1 AND c.intCustParentID = 0 AND NOT EXISTS (SELECT 1 FROM users u WHERE u.intCustomerID = c.intCustomerID AND u.blnSuperAdmin = 1)")).toBe(0);
             });
 
@@ -167,28 +158,18 @@ component extends="tests.support.integration_spec" {
         }
     }
 
-    // Removes the demo data again and restores the active currencies
-    private void function removeSeeds() {
-        var statements = [
-            "DELETE d FROM invoice_documents d INNER JOIN invoices i ON i.intInvoiceID = d.intInvoiceID WHERE i.intCustomerID BETWEEN 1001 AND 1099 OR d.intOriginalCustomerID BETWEEN 1001 AND 1099",
-            "DELETE FROM invoices WHERE intCustomerID BETWEEN 1001 AND 1099",
-            "DELETE FROM customers WHERE intCustomerID BETWEEN 1001 AND 1099 AND intCustParentID > 0",
-            "DELETE FROM customers WHERE intCustomerID BETWEEN 1001 AND 1099",
-            "DELETE FROM widgets WHERE intWidgetID BETWEEN 1 AND 5",
-            "DELETE FROM modules WHERE intModuleID BETWEEN 1 AND 3",
-            "DELETE FROM plans_plan_features_trans WHERE intPlansPlanFeatID BETWEEN 1 AND 40",
-            "DELETE FROM plans WHERE intPlanID BETWEEN 1 AND 4",
-            "DELETE FROM plan_groups WHERE intPlanGroupID = 1",
-            "DELETE FROM plan_features WHERE intPlanFeatureID BETWEEN 1 AND 13"
-        ];
-        for (var statement in statements) {
-            queryExecute(statement, {}, { datasource: application.datasource });
-        }
-        queryExecute(
-            "UPDATE currencies SET blnActive = IF(FIND_IN_SET(strCurrencyISO, :active) > 0, 1, 0)",
-            { active: { type: "varchar", value: variables.activeCurrencies } },
-            { datasource: application.datasource }
-        );
+    private void function seedTest(required string title, required function scenario) {
+        local.exercise = arguments.scenario;
+        it(title = arguments.title, body = () => {
+            transaction {
+                try {
+                    importSeeds();
+                    exercise();
+                } finally {
+                    transaction action="rollback";
+                }
+            }
+        });
     }
 
     private numeric function count(required string fromWhere) {

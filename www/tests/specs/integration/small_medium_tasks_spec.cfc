@@ -91,9 +91,14 @@ component extends="tests.support.integration_spec" {
                     session.customer_id = 0;
                     application.systemSettingStruct.settingYearlyPricePerMonth = "0";
                     local.annual = application.objCoreUtil.retrievePlans()[1];
+                    local.formatted = application.objCoreUtil.retrievePlans(formatPrices = true)[1];
                     application.systemSettingStruct.settingYearlyPricePerMonth = "1";
                     local.monthly = application.objCoreUtil.retrievePlans()[1];
                     expect(local.annual.dynPrice).toInclude('>120</span>');
+                    expect(local.formatted.dynPrice).toInclude('>15.00</span>');
+                    expect(local.formatted.dynPrice).toInclude('>120.00</span>');
+                    expect(local.formatted.priceMonthly).toBe(15);
+                    expect(local.formatted.priceYearly).toBe(120);
                     expect(local.monthly.dynPrice).toInclude('>10.00</span>');
                     expect(local.monthly.priceYearly).toBe(120);
                     expect(local.monthly.priceMonthly).toBe(15);
