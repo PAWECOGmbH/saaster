@@ -53,13 +53,13 @@ USERDATA_VOLUME="$(userdata_volume "$LUCEE_CONTAINER")"
 assert_mysql_settings "$MYSQL_CONTAINER"
 docker inspect "$LUCEE_CONTAINER" | python3 -c '
 import json,os,sys
-root=sys.argv[1]
+root,userdata_volume=sys.argv[1:]
 for mount in json.load(sys.stdin)[0]["Mounts"]:
     target=mount["Destination"]
-    if target=="/var/www/userdata" and mount["Type"]=="volume": continue
+    if mount["Type"]=="volume" and mount.get("Name")==userdata_volume: continue
     if mount["Type"]!="bind" or not os.path.realpath(mount["Source"]).startswith(root+"/"):
         sys.exit("Uncovered Lucee mount: "+target)
-' "$PROJECT_ROOT"
+' "$PROJECT_ROOT" "$USERDATA_VOLUME"
 [[ "$(docker inspect --format '{{.Image}}' "$LUCEE_CONTAINER")" == "$(docker image inspect --format '{{.Id}}' "$LUCEE_IMAGE:$LUCEE_IMAGE_VERSION")" ]] || die "The running Lucee image does not match the selected environment"
 borg_command info "$BORG_REPO" >/dev/null
 WORK_DIR="$(new_work_dir)"

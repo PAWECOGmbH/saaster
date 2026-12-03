@@ -13,6 +13,9 @@ services:
             - ${BORG_TEST_ROOT}/logs/nginx:/var/log/nginx
             - ${BORG_TEST_ROOT}/logs/tomcat:/usr/local/tomcat/logs
             - userdata:/var/www/userdata
+            - userdata:/var/private-data
+        tmpfs:
+            - /var/www/userdata/documents:ro,noexec,nosuid,nodev
         depends_on:
             mysql:
                 condition: service_healthy

@@ -89,7 +89,7 @@ Each UTC timestamp (`YYYYMMDDTHHMMSSZ`) identifies four archives and a final `co
 | Archive | Contents |
 | --- | --- |
 | `db` | Logical dump of `MYSQL_DATABASE`, including Flyway histories, routines, events, triggers and binary values. |
-| `userdata` | The project's named volume mounted at `/var/www/userdata`, including hidden files. |
+| `userdata` | The project's named volume mounted at `/var/www/userdata`, including hidden files. Additional mounts of the same volume are covered by this single archive. |
 | `config` | Deployed application code, `www/config.cfm`, server configuration, Compose files, Filebrowser database if present, and a protected copy of `.env`. Git metadata, logs, tests and demo data are excluded. |
 | `lucee` | A temporary Docker snapshot of the stopped Lucee container, including administrator changes made since its original image was built. Mounted files are covered separately. |
 

@@ -7,6 +7,8 @@ project="${SAASTER_BORG_TEST_PROJECT:?Missing isolated test project}"
     echo 'Refusing an unexpected test workspace.' >&2; exit 1;
 }
 root="$PWD"
+source www/tests/bin/common.sh
+load_env_file "$TESTS_ROOT/config/project.env"
 export ENV_FILE="$root/.env"
 random_password() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
 mkdir -p /borg-test /test-state /backup config/nginx/conf.d config/mysql
@@ -88,10 +90,20 @@ c.execute("insert into fixture values ('original filebrowser configuration')")
 c.commit(); c.close()
 PY
 compose up -d --wait --wait-timeout 180 mysql inbucket lucee
-for folder in core myapp; do
+migrate_fixture() {
+    local folder="$1"
+    shift
     compose run --rm --no-deps flyway "-url=jdbc:mysql://mysql:3306/$MYSQL_DATABASE?allowPublicKeyRetrieval=true&useSSL=false" \
-        "-locations=filesystem:/flyway/sql/$folder" "-table=flyway_$folder" -baselineOnMigrate=true migrate
-done
+        "-locations=filesystem:/flyway/sql/$folder" "-table=flyway_$folder" -baselineOnMigrate=true "$@" migrate
+}
+if [[ -n "${TEST_INITIAL_CORE_MIGRATION_TARGET:-}" ]]; then
+    migrate_fixture core "-target=$TEST_INITIAL_CORE_MIGRATION_TARGET"
+    migrate_fixture myapp
+    migrate_fixture core
+else
+    migrate_fixture core
+    migrate_fixture myapp
+fi
 ready=false
 for attempt in {1..12}; do
     if probe seed > /test-state/before-login.json; then ready=true; break; fi
@@ -106,7 +118,6 @@ CREATE PROCEDURE borg_probe_procedure() SELECT 42;
 CREATE TRIGGER borg_probe_trigger BEFORE INSERT ON borg_roundtrip FOR EACH ROW SET NEW.id=NEW.id;
 CREATE EVENT borg_probe_event ON SCHEDULE AT '2099-01-01 00:00:00' DO SELECT 1;
 SQL
-docker exec "$(lucee_id)" sh -c 'mkdir -p /var/www/userdata/nested; printf "original invoice bytes\n" > /var/www/userdata/nested/invoice.pdf; printf "hidden bytes\n" > /var/www/userdata/.hidden; printf "runtime administrator marker\n" > /opt/lucee/server/lucee-server/context/borg-recovery-marker.txt'
 history="$(printf 'SELECT CONCAT(version,":",COALESCE(checksum,""),":",success) FROM flyway_core ORDER BY installed_rank; SELECT CONCAT(version,":",COALESCE(checksum,""),":",success) FROM flyway_myapp ORDER BY installed_rank;\n' | sql)"
 config_hash="$(sha256sum www/config.cfm | cut -d' ' -f1)"
 nginx_hash="$(sha256sum config/nginx/conf.d/base.conf | cut -d' ' -f1)"
@@ -123,6 +134,27 @@ printf '\nBORG_PASSPHRASE=wrong-test-passphrase\n' >> /test-state/wrong-passphra
 expect_failure 'passphrase' env ENV_FILE=/test-state/wrong-passphrase.env bash config/backup/backup_borg.sh --list
 echo 'PASS: BORG_PASSPHRASE from .env is required and unlocks the encrypted repository.'
 bash config/backup/backup_borg.sh --export-key /borg-test/exported-key
+
+# The destination is unchanged, but a different named volume must be rejected.
+cat > /test-state/uncovered-mount.yml <<'YAML'
+services:
+    lucee:
+        volumes:
+            - uncovered:/var/private-data
+volumes:
+    uncovered:
+YAML
+docker compose --env-file "$ENV_FILE" -p "$project" -f www/tests/backup/compose.yml \
+    -f /test-state/uncovered-mount.yml up -d --no-deps --force-recreate lucee
+expect_failure 'Uncovered Lucee mount: /var/private-data' bash config/backup/backup_borg.sh --backup
+[[ "$(docker inspect --format '{{.State.Running}}' "$(lucee_id)")" == true ]]
+assert_same '' "$(borg list --short "$BORG_REPO")" 'archive list after an uncovered mount'
+echo 'PASS: a different volume at the same destination is rejected before stopping Lucee.'
+compose up -d --no-deps --force-recreate lucee
+
+docker exec "$(lucee_id)" sh -c 'mkdir -p /var/www/userdata/nested; printf "original invoice bytes\n" > /var/www/userdata/nested/invoice.pdf; printf "hidden bytes\n" > /var/www/userdata/.hidden; printf "runtime administrator marker\n" > /opt/lucee/server/lucee-server/context/borg-recovery-marker.txt'
+docker exec "$(lucee_id)" sh -c 'mkdir -p /var/private-data/documents; printf "private document bytes\n" > /var/private-data/documents/attachment.txt'
+docker exec "$(lucee_id)" test ! -e /var/www/userdata/documents/attachment.txt
 bash config/backup/backup_borg.sh --backup
 prefix="$project-saaster-v1"
 first="$(borg list --short "$BORG_REPO" | grep "^$prefix-complete-" | sort | tail -n1)"
@@ -231,6 +263,9 @@ assert_same "$filebrowser_hash" "$(sha256sum filebrowser.db | cut -d' ' -f1)" 'F
 assert_same 'custom application source' "$(cat www/backend/myapp/borg-recovery-marker.txt)" 'custom application code'
 assert_same 'original invoice bytes' "$(docker exec "$(lucee_id)" cat /var/www/userdata/nested/invoice.pdf)" 'userdata'
 assert_same 'hidden bytes' "$(docker exec "$(lucee_id)" cat /var/www/userdata/.hidden)" 'hidden userdata'
+assert_same 'private document bytes' "$(docker exec "$(lucee_id)" cat /var/private-data/documents/attachment.txt)" 'userdata through the additional mount'
+docker exec "$(lucee_id)" test ! -e /var/www/userdata/documents/attachment.txt
+echo 'PASS: userdata restored through its additional mount and remains hidden behind the temporary mount.'
 docker exec "$(lucee_id)" test ! -e /var/www/userdata/stale.txt
 [[ -z "$(docker exec "$(lucee_id)" find /var/www/userdata -maxdepth 1 -name '.saaster-borg-rollback.*' -print -quit)" ]]
 assert_same '83' "$(printf 'SELECT @@max_connections;\n' | sql)" 'recovered MySQL server settings'
