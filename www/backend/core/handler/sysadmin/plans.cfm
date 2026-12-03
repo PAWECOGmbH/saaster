@@ -706,9 +706,9 @@ if (structKeyExists(url, "delete_feature")) {
 }
 
 
-if (structKeyExists(form, "edit_features")) {
+if (structKeyExists(form, "edit_features") && isNumeric(form.edit_features)) {
 
-    if (isNumeric(form.edit_features)) {
+    transaction {
 
         queryExecute(
             options = {datasource = application.datasource},
@@ -724,10 +724,9 @@ if (structKeyExists(form, "edit_features")) {
 
         cfloop( list = form.fieldnames, index = "f" ) {
 
-            thisFeatureID = listLast(f, "_");
-            thisField = listFirst(f, "_");
-
-            if (thisField neq "edit") {
+            if (reFindNoCase("^(checkmark|text)_[1-9][0-9]*$", f)) {
+                thisFeatureID = listLast(f, "_");
+                thisField = listFirst(f, "_");
 
                 // Look if we find an entry in the table
                 qCheckFeature = queryExecute(
@@ -764,7 +763,7 @@ if (structKeyExists(form, "edit_features")) {
                 thisText = "";
 
                 if (thisField eq "checkmark") {
-                    checkmark = evaluate("checkmark_#thisFeatureID#");
+                    checkmark = form[f];
 
                     if (checkmark eq "on") {
                         checkmark = 1;
@@ -787,7 +786,7 @@ if (structKeyExists(form, "edit_features")) {
 
                 if (thisField eq "text") {
 
-                    thisText = evaluate("text_#thisFeatureID#");
+                    thisText = form[f];
 
                     // Overwrite the text value
                     queryExecute(
@@ -835,10 +834,10 @@ if (structKeyExists(form, "edit_features")) {
 
         }
 
-        getAlert('Features saved.');
-        location url="#application.mainURL#/sysadmin/plan/edit/#form.edit_features#?tab=features" addtoken="false";
-
     }
+
+    getAlert('Features saved.');
+    location url="#application.mainURL#/sysadmin/plan/edit/#form.edit_features#?tab=features" addtoken="false";
 
 }
 
