@@ -81,16 +81,18 @@
                                                                 <td width="60%">#getTrans('txtPlanStatus')#:</td>
                                                                 <td width="40%" class="text-#module.moduleStatus.fontColor#">#module.moduleStatus.statusTitle#</td>
                                                             </tr>
-                                                            <tr>
-                                                                <td>#getTrans('txtBookedOn')#:</td>
-                                                                <td>#lsDateFormat(getTime.utc2local(utcDate=module.moduleStatus.startDate))#</td>
-                                                            </tr>
+                                                            <cfif isDate(module.moduleStatus.startDate ?: "")>
+                                                                <tr>
+                                                                    <td>#getTrans('txtBookedOn')#:</td>
+                                                                    <td>#lsDateFormat(getTime.utc2local(utcDate=module.moduleStatus.startDate))#</td>
+                                                                </tr>
+                                                            </cfif>
                                                             <cfif module.moduleStatus.status eq "free" or module.moduleStatus.status eq "payment">
                                                                 </tr>
                                                                     <td colspan="2" align="center">#module.moduleStatus.statusText#</td>
                                                                 </tr>
                                                             <cfelseif module.moduleStatus.status eq "canceled" or module.moduleStatus.status eq "expired">
-                                                                <cfif isDate(module.moduleStatus.endDate)>
+                                                                <cfif isDate(module.moduleStatus.endDate ?: "")>
                                                                     <tr>
                                                                         <td>#getTrans('txtExpiryDate')#:</td>
                                                                         <td>#lsDateFormat(getTime.utc2local(utcDate=module.moduleStatus.endDate))#</td>
@@ -100,16 +102,18 @@
                                                                     <td colspan="2" align="center">#module.moduleStatus.statusText#</td>
                                                                 </tr>
                                                             <cfelseif module.moduleStatus.status eq "test">
-                                                                <tr>
-                                                                    <td>#getTrans('txtExpiryDate')#:</td>
-                                                                    <td>#lsDateFormat(getTime.utc2local(utcDate=module.moduleStatus.endDate))#</td>
-                                                                </tr>
+                                                                <cfif isDate(module.moduleStatus.endDate ?: "")>
+                                                                    <tr>
+                                                                        <td>#getTrans('txtExpiryDate')#:</td>
+                                                                        <td>#lsDateFormat(getTime.utc2local(utcDate=module.moduleStatus.endDate))#</td>
+                                                                    </tr>
+                                                                </cfif>
                                                                 <tr>
                                                                     <td colspan="2" align="center">#module.moduleStatus.statusText#</td>
                                                                 </tr>
                                                             <cfelseif module.moduleStatus.status eq "active">
                                                                 <cfif module.moduleStatus.recurring eq "onetime">
-                                                                    <cfif module.moduleData.durationDays gt 0>
+                                                                    <cfif module.moduleData.durationDays gt 0 and isDate(module.moduleStatus.endDate ?: "")>
                                                                         <tr>
                                                                             <td>#getTrans('txtExpiryDate')#:</td>
                                                                             <td>#lsDateFormat(getTime.utc2local(utcDate=module.moduleStatus.endDate))#</td>
@@ -119,10 +123,12 @@
                                                                         <td colspan="2" align="center">#getTrans('txtOneTimePayment')#</td>
                                                                     </tr>
                                                                 <cfelse>
-                                                                    <tr>
-                                                                        <td>#getTrans('titRenewal')#:</td>
-                                                                        <td>#lsDateFormat(getTime.utc2local(utcDate=module.moduleStatus.endDate))#</td>
-                                                                    </tr>
+                                                                    <cfif isDate(module.moduleStatus.endDate ?: "")>
+                                                                        <tr>
+                                                                            <td>#getTrans('titRenewal')#:</td>
+                                                                            <td>#lsDateFormat(getTime.utc2local(utcDate=module.moduleStatus.endDate))#</td>
+                                                                        </tr>
+                                                                    </cfif>
                                                                     <cfif structKeyExists(module.moduleStatus, "nextModule")>
                                                                         <tr>
                                                                             <td colspan="2" align="right" class="small text-muted">
